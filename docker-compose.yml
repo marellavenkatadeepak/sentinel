@@ -1,0 +1,10 @@
+services:
+  api:
+    build: ./backend
+    ports: ["8000:8000"]
+    environment:
+      DATABASE_URL: sqlite:///./sentinel.db
+      CORS_ORIGINS: http://localhost:5173
+    volumes: ["sentinel_data:/app"]
+volumes:
+  sentinel_data:
