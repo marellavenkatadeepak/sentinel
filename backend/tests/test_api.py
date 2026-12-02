@@ -14,6 +14,13 @@ def test_lifespan_creates_database_schema():
         assert inspect(engine).has_table("audit_logs")
 
 
+def test_vercel_rewrite_preserves_original_path():
+    test_client = client()
+    response = test_client.get("/api/index?__vercel_path=api/health&probe=1")
+    assert response.status_code == 200
+    assert response.json()["status"] == "ok"
+
+
 def test_protected_endpoints_require_auth():
     test_client = client()
     assert test_client.get("/api/scans").status_code == 401

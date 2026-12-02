@@ -6,6 +6,7 @@ import os
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import parse_qsl, urlencode
 
 from dotenv import load_dotenv
 
@@ -28,6 +29,30 @@ async def lifespan(_: FastAPI):
     yield
 
 
+class VercelRewritePathMiddleware:
+    """Restore the original path that Vercel places in a rewrite query parameter."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http":
+            pairs = parse_qsl(scope.get("query_string", b"").decode("latin-1"), keep_blank_values=True)
+            original = None
+            kept = []
+            for key, value in pairs:
+                if key == "__vercel_path":
+                    original = value
+                else:
+                    kept.append((key, value))
+            if original is not None:
+                scope = dict(scope)
+                scope["path"] = "/" + original.lstrip("/")
+                scope["raw_path"] = scope["path"].encode("utf-8")
+                scope["query_string"] = urlencode(kept).encode("latin-1")
+        await self.app(scope, receive, send)
+
+
 app = FastAPI(
     title="Sentinel Threat Intelligence API",
     version="2.0.0",
@@ -43,6 +68,7 @@ app.add_middleware(
     allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
 )
+app.add_middleware(VercelRewritePathMiddleware)
 
 
 def get_db():
