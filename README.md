@@ -2,6 +2,8 @@
 
 Sentinel is a defensive-security portfolio project for triaging suspicious URLs and IP addresses. It combines explainable URL heuristics, a trained URL-only phishing classifier, optional VirusTotal and DNS/RDAP enrichment, analyst accounts, audit logging, PDF incident reports, and a React analytics dashboard.
 
+**Live demo:** [sentinel-green-tau.vercel.app](https://sentinel-green-tau.vercel.app) · **API:** [sentinel-api-weld.vercel.app](https://sentinel-api-weld.vercel.app/api/health) · **Database:** Neon PostgreSQL
+
 > **Safety and accuracy:** Sentinel does not visit submitted URLs, execute files, scan ports, or connect to submitted IPs. Its score is a triage signal, not a malware verdict. IP analysis classifies address properties only; it does not claim reputation or maliciousness. A low score does not prove an indicator is safe.
 
 ## What is implemented
@@ -13,7 +15,7 @@ Sentinel is a defensive-security portfolio project for triaging suspicious URLs 
 - **Analyst accounts:** bcrypt password hashing, JWT access tokens, role-based admin access, per-user scan history and an audit log.
 - **PDF incident reports:** Download a professional report for any saved scan, including signals, model output and enrichment evidence.
 - **Dashboard:** Authentication, severity analytics, scan history, enrichment details, PDF download, deletion and admin audit view.
-- **Production plumbing:** Dockerfile with a non-root user and health check, Docker Compose, Render/Vercel deployment notes, GitHub Actions CI and Dependabot.
+- **Production plumbing:** Vercel serverless deployment with a Neon PostgreSQL database, Dockerfile with a non-root user and health check, Docker Compose, GitHub Actions CI and Dependabot.
 
 ## Architecture
 
@@ -30,7 +32,7 @@ FastAPI service ── SQLAlchemy ── SQLite (local) / PostgreSQL (Neon or Re
         └── PDF report generation
 ```
 
-The backend is stateless apart from the database, so it can run on Render or any container platform. The frontend is a static Vite build suitable for Vercel.
+The backend is stateless apart from the database, so it runs on Vercel Functions, Render, or any container platform. The frontend is a static Vite build suitable for Vercel.
 
 ## Model
 
@@ -178,23 +180,32 @@ The API listens on port `8000`. SQLite data is stored in the `sentinel_data` vol
 
 ## Deployment
 
+The production deployment uses Neon PostgreSQL, a Vercel Python function for the API, and a Vercel static Vite build for the dashboard.
+
 ### Database on Neon
 
 1. Create a PostgreSQL project and database in Neon.
-2. Copy the pooled or direct connection string.
+2. Copy the pooled connection string.
 3. Use it as `DATABASE_URL`. Keep SSL requirements from the provider URL.
+4. Create the schema once from `backend` with the production URL loaded:
+   ```powershell
+   python -c "from app.db import init_db; init_db()"
+   ```
 
-### Backend on Render
+### Backend on Vercel
 
-1. Create a Render Web Service from this GitHub repository.
-2. Set the root directory to `backend` and choose the Docker environment.
-3. Set `DATABASE_URL`, `CORS_ORIGINS`, and `SENTINEL_SECRET_KEY` in Render's secret environment variables.
-4. Optionally set `VIRUSTOTAL_API_KEY`.
-5. Deploy and verify `GET /api/health` and `GET /api/model`.
+1. Import the repository and set the project root to `backend`.
+2. Vercel detects FastAPI and uses `app/main.py`; `api/index.py` and `vercel.json` are included for the serverless entrypoint and catch-all routing.
+3. Add `DATABASE_URL`, `SENTINEL_SECRET_KEY`, `CORS_ORIGINS`, `VIRUSTOTAL_ENABLED` and `SENTINEL_REGISTRATION_ENABLED` as production environment variables.
+4. Deploy. `backend/vercel.json` rewrites all paths to the function and the ASGI middleware restores the original path from the `__vercel_path` query parameter. This is required because Vercel's internal rewrite replaces the request path.
+5. Verify `GET /api/health` and `GET /api/model`, then register the first analyst account. The first account becomes an administrator.
+6. Optionally set `VIRUSTOTAL_API_KEY` and `SENTINEL_REGISTRATION_ENABLED=0` after creating the accounts you need.
+
+The backend can alternatively run as a Docker service on Render: use root directory `backend`, the Docker environment, and the same environment variables. The current verified deployment is the Vercel/Neon path above.
 
 ### Frontend on Vercel
 
-1. Import this repository as a Vercel project.
+1. Import the repository as a second Vercel project.
 2. Set the root directory to `frontend` and the framework preset to Vite.
 3. Set `VITE_API_URL` to the deployed backend URL.
 4. Deploy, then add the final Vercel origin to the backend `CORS_ORIGINS` and redeploy the backend.
@@ -211,12 +222,14 @@ The API listens on port `8000`. SQLite data is stored in the `sentinel_data` vol
 
 ```text
 backend/
+  api/            Vercel Python entrypoint
   app/            FastAPI app, auth, analyzer, enrichment, reports, ML helpers
   data/           UCI training dataset and attribution
   docs/           Model card
-  ml/             Reproducible training script
-  models/         Trained model and metrics
+  ml/             Reproducible training and model-export scripts
+  models/         Runtime forest, training artifact and metrics
   tests/          Pytest suite
+  vercel.json     Serverless routing and function configuration
 frontend/
   src/            React dashboard
 .github/          CI and Dependabot
@@ -224,4 +237,4 @@ frontend/
 
 ## Portfolio description
 
-Built Sentinel, a defensive threat-triage platform using React, TypeScript, FastAPI, SQLAlchemy and scikit-learn. Implemented explainable URL/IP risk scoring, a reproducible phishing classifier trained on the UCI dataset, optional VirusTotal and DNS/RDAP enrichment, JWT analyst accounts, per-user history, audit logging, PDF incident reports, Docker deployment and GitHub Actions CI. Designed the analysis flow to avoid visiting or executing submitted indicators.
+Built Sentinel, a defensive threat-triage platform using React, TypeScript, FastAPI, SQLAlchemy and scikit-learn. Implemented explainable URL/IP risk scoring, a reproducible phishing classifier trained on the UCI dataset, optional VirusTotal and DNS/RDAP enrichment, JWT analyst accounts, per-user history, audit logging, PDF incident reports, Docker deployment, a Vercel serverless API backed by Neon PostgreSQL, and GitHub Actions CI. Designed the analysis flow to avoid visiting or executing submitted indicators.
