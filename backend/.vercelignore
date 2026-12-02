@@ -1,0 +1,10 @@
+.venv
+__pycache__
+.pytest_cache
+tests
+smoke.db
+smoke-report.pdf
+api-smoke.db
+data/training_dataset.arff
+data/README.md
+Dockerfile
