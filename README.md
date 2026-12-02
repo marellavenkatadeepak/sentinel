@@ -39,7 +39,7 @@ The backend is stateless apart from the database, so it can run on Render or any
 - **Algorithm:** `RandomForestClassifier(n_estimators=300, max_depth=12, min_samples_leaf=2, class_weight="balanced_subsample")`.
 - **Split:** stratified 80/20, seed `42`.
 - **Held-out metrics:** accuracy `0.7454`, precision `0.6710`, recall `0.8347`, F1 `0.7440`, ROC-AUC `0.8343`.
-- **Artifacts:** `backend/models/phishing_model.joblib`, `backend/models/metrics.json`, and the full [model card](backend/docs/model_card.md).
+- **Artifacts:** `backend/models/phishing_model.json` is the dependency-free runtime forest; `backend/models/phishing_model.joblib` is the training artifact, `backend/models/metrics.json` holds evaluation output, and the full [model card](backend/docs/model_card.md) documents the method.
 
 The model intentionally favors recall for defensive triage, which produces false positives. It is blended with deterministic heuristics so analysts can see why an indicator scored the way it did.
 
@@ -76,6 +76,12 @@ API: <http://localhost:8000>
 Interactive docs: <http://localhost:8000/docs>
 
 The first account registered becomes an administrator. Later accounts are analysts. Set `SENTINEL_REGISTRATION_ENABLED=0` after creating the accounts you need.
+
+For tests or model training, install the development dependencies instead:
+
+```powershell
+pip install -r requirements-dev.txt
+```
 
 ### 2. Frontend (new terminal)
 

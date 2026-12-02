@@ -8,3 +8,6 @@ api-smoke.db
 data/training_dataset.arff
 data/README.md
 Dockerfile
+requirements-dev.txt
+/ml
+/models/phishing_model.joblib

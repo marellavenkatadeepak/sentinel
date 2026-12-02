@@ -21,6 +21,7 @@ from sklearn.metrics import accuracy_score, confusion_matrix, f1_score, precisio
 from sklearn.model_selection import train_test_split
 
 from app.ml.features import FEATURE_NAMES
+from ml.export_model import export_model
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 DATASET_URL = "https://archive.ics.uci.edu/ml/machine-learning-databases/00327/Training%20Dataset.arff"
@@ -113,6 +114,7 @@ def main() -> None:
     MODEL_DIR.mkdir(parents=True, exist_ok=True)
     joblib.dump(model, MODEL_PATH)
     METRICS_PATH.write_text(json.dumps(metrics, indent=2) + "\n", encoding="utf-8")
+    export_model(MODEL_PATH, MODEL_DIR / "phishing_model.json", metrics["model_version"])
     print(json.dumps(metrics["test_metrics"], indent=2))
     print(f"Saved model to {MODEL_PATH}")
 

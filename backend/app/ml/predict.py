@@ -1,16 +1,14 @@
-"""Lazy classifier loading for the URL phishing model."""
+"""Dependency-free inference for the exported URL phishing forest."""
 from __future__ import annotations
 
 import json
 from functools import lru_cache
 from pathlib import Path
 
-import joblib
-
 from .features import FEATURE_NAMES, feature_vector
 
 MODEL_DIR = Path(__file__).resolve().parents[2] / "models"
-MODEL_PATH = MODEL_DIR / "phishing_model.joblib"
+MODEL_PATH = MODEL_DIR / "phishing_model.json"
 METRICS_PATH = MODEL_DIR / "metrics.json"
 
 
@@ -18,34 +16,46 @@ METRICS_PATH = MODEL_DIR / "metrics.json"
 def _load_model():
     if not MODEL_PATH.exists():
         return None, None
-    model = joblib.load(MODEL_PATH)
+    payload = json.loads(MODEL_PATH.read_text(encoding="utf-8"))
     metrics = json.loads(METRICS_PATH.read_text(encoding="utf-8")) if METRICS_PATH.exists() else {}
-    return model, metrics
+    return payload, metrics
 
 
 def model_info() -> dict:
-    _, metrics = _load_model()
+    payload, metrics = _load_model()
     return {
-        "available": MODEL_PATH.exists(),
-        "version": metrics.get("model_version"),
+        "available": payload is not None,
+        "version": payload.get("model_version") if payload else None,
         "dataset": metrics.get("dataset", {}).get("name"),
         "metrics": metrics.get("test_metrics"),
+        "trees": payload.get("n_estimators") if payload else 0,
     }
+
+
+def _tree_probability(tree: dict, vector: list[int]) -> float:
+    node = 0
+    features = tree["f"]
+    while features[node] != -2:
+        if vector[features[node]] <= tree["t"][node]:
+            node = tree["l"][node]
+        else:
+            node = tree["r"][node]
+    return tree["v"][node]
 
 
 def predict_url(url: str) -> dict:
     """Return a conservative phishing probability, or an unavailable marker."""
-    model, metrics = _load_model()
-    if model is None:
+    payload, metrics = _load_model()
+    if payload is None:
         return {"available": False, "phishing_probability": None, "label": "unavailable", "model_version": None}
 
     vector = feature_vector(url)
-    probability = float(model.predict_proba([vector])[0][1])
+    probability = sum(_tree_probability(tree, vector) for tree in payload["trees"]) / payload["n_estimators"]
     label = "phishing" if probability >= 0.5 else "legitimate"
     return {
         "available": True,
         "phishing_probability": round(probability, 4),
         "label": label,
-        "model_version": metrics.get("model_version"),
+        "model_version": payload.get("model_version"),
         "features": dict(zip(FEATURE_NAMES, vector)),
     }
