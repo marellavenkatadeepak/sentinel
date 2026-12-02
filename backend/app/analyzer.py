@@ -5,6 +5,8 @@ import math
 import re
 from urllib.parse import urlparse
 
+from .ml.predict import predict_url
+
 SHORTENERS = {"bit.ly", "tinyurl.com", "t.co", "goo.gl", "is.gd", "buff.ly", "ow.ly", "cutt.ly"}
 SUSPICIOUS_WORDS = {"login", "verify", "account", "secure", "update", "wallet", "banking", "password", "signin", "confirm", "invoice"}
 BRAND_WORDS = {"paypal", "microsoft", "apple", "google", "amazon", "netflix", "facebook", "instagram"}
@@ -57,6 +59,18 @@ def analyze_url(value: str) -> dict:
         score += 22; reasons.append("Brand name appears in a non-official-looking hostname: " + ", ".join(brand_matches))
     if p.port and p.port not in {80, 443}:
         score += 8; reasons.append("Uses a non-standard web port")
+
+    ml = predict_url(url)
+    if ml["available"]:
+        probability = ml["phishing_probability"]
+        score += int(round(probability * 35))
+        if probability >= 0.7:
+            reasons.append(f"ML classifier assigned a high phishing probability ({probability:.0%}, {ml['model_version']})")
+        elif probability >= 0.4:
+            reasons.append(f"ML classifier assigned a moderate phishing probability ({probability:.0%}, {ml['model_version']})")
+        elif probability <= 0.15:
+            reasons.append(f"ML classifier assigned a low phishing probability ({probability:.0%}, {ml['model_version']})")
+
     score = min(score, 100)
     level = "critical" if score >= 75 else "high" if score >= 50 else "medium" if score >= 25 else "low"
     if not reasons:
@@ -64,7 +78,9 @@ def analyze_url(value: str) -> dict:
     return {"target": value, "normalized_target": url, "target_type": "url", "risk_score": score,
             "severity": level, "verdict": "suspicious" if score >= 50 else "needs_review" if score >= 25 else "no_obvious_threat",
             "signals": reasons, "recommendation": "Do not enter credentials or download files until independently verified." if score >= 25 else "Still verify the sender and destination before trusting the link.",
-            "disclaimer": "Heuristic assessment only. A low score does not prove a URL is safe."}
+            "disclaimer": "Explainable heuristics and a URL-only ML model provide triage signals, not proof of compromise. A low score does not prove a URL is safe.",
+            "ml": {"available": ml["available"], "phishing_probability": ml["phishing_probability"],
+                   "label": ml["label"], "model_version": ml["model_version"]}}
 
 
 def analyze_ip(value: str) -> dict:

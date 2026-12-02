@@ -1,0 +1,116 @@
+from fastapi.testclient import TestClient
+from sqlalchemy import inspect
+
+import app.main as main_module
+from app.db import Base, engine
+from conftest import auth_headers, client, register
+
+
+def test_lifespan_creates_database_schema():
+    Base.metadata.drop_all(bind=engine)
+    with TestClient(main_module.app):
+        assert inspect(engine).has_table("users")
+        assert inspect(engine).has_table("scans")
+        assert inspect(engine).has_table("audit_logs")
+
+
+def test_protected_endpoints_require_auth():
+    test_client = client()
+    assert test_client.get("/api/scans").status_code == 401
+    assert test_client.get("/api/stats").status_code == 401
+    assert test_client.post("/api/scan", json={"target": "https://example.com"}).status_code == 401
+    assert test_client.get("/api/health").status_code == 200
+
+
+def test_register_login_and_authenticated_scan(monkeypatch):
+    monkeypatch.setattr(main_module.domain_intel, "analyze_domain", lambda url: {"enabled": False, "status": "disabled"})
+    monkeypatch.setattr(main_module.threat_intel, "lookup", lambda target, kind: {"enabled": False, "status": "not_configured"})
+
+    test_client = client()
+    account = register(test_client, "analyst@example.com", "Alex Analyst")
+    assert account["user"]["role"] == "admin"
+
+    login = test_client.post("/api/auth/login/json", json={"email": "analyst@example.com", "password": "supersecret1"})
+    assert login.status_code == 200
+    token = login.json()["access_token"]
+
+    profile = test_client.get("/api/auth/me", headers=auth_headers(token))
+    assert profile.json()["email"] == "analyst@example.com"
+
+    scan = test_client.post("/api/scan", headers=auth_headers(token), json={
+        "target": "https://secure-account-verify.example.com/login", "target_type": "url",
+    })
+    assert scan.status_code == 201, scan.text
+    body = scan.json()
+    assert 0 <= body["risk_score"] <= 100
+    assert body["ml"]["available"] is True
+    assert body["id"] > 0
+
+    scans = test_client.get("/api/scans", headers=auth_headers(token))
+    assert [item["id"] for item in scans.json()] == [body["id"]]
+    stats = test_client.get("/api/stats", headers=auth_headers(token))
+    assert stats.json()["total_scans"] == 1
+
+    detail = test_client.get(f"/api/scans/{body['id']}", headers=auth_headers(token))
+    assert detail.json()["target"] == body["target"]
+
+    report = test_client.get(f"/api/scans/{body['id']}/report.pdf", headers=auth_headers(token))
+    assert report.status_code == 200
+    assert report.headers["content-type"] == "application/pdf"
+    assert report.content.startswith(b"%PDF")
+
+
+def test_scans_are_private_per_user(monkeypatch):
+    monkeypatch.setattr(main_module.domain_intel, "analyze_domain", lambda url: {"enabled": False, "status": "disabled"})
+    monkeypatch.setattr(main_module.threat_intel, "lookup", lambda target, kind: {"enabled": False, "status": "not_configured"})
+
+    test_client = client()
+    first = register(test_client, "owner@example.com", "Owner")
+    second = register(test_client, "other@example.com", "Other")
+    scan = test_client.post("/api/scan", headers=auth_headers(first["access_token"]),
+                            json={"target": "8.8.8.8", "target_type": "ip"})
+    scan_id = scan.json()["id"]
+
+    assert test_client.get(f"/api/scans/{scan_id}", headers=auth_headers(second["access_token"])).status_code == 404
+    assert test_client.get(f"/api/scans/{scan_id}/report.pdf", headers=auth_headers(second["access_token"])).status_code == 404
+    assert test_client.get("/api/scans", headers=auth_headers(second["access_token"])).json() == []
+    assert test_client.delete(f"/api/scans/{scan_id}", headers=auth_headers(second["access_token"])).status_code == 404
+
+
+def test_admin_audit_log(monkeypatch):
+    monkeypatch.setattr(main_module.domain_intel, "analyze_domain", lambda url: {"enabled": False, "status": "disabled"})
+    monkeypatch.setattr(main_module.threat_intel, "lookup", lambda target, kind: {"enabled": False, "status": "not_configured"})
+
+    test_client = client()
+    admin = register(test_client, "admin@example.com", "Admin")
+    analyst = register(test_client, "viewer@example.com", "Viewer")
+
+    assert test_client.get("/api/audit", headers=auth_headers(analyst["access_token"])).status_code == 403
+    test_client.post("/api/scan", headers=auth_headers(admin["access_token"]), json={"target": "https://example.com"})
+
+    audit = test_client.get("/api/audit", headers=auth_headers(admin["access_token"]))
+    assert audit.status_code == 200
+    actions = [item["action"] for item in audit.json()]
+    assert "account.registered" in actions
+    assert "scan.created" in actions
+
+
+def test_enrichment_adds_attributed_signals(monkeypatch):
+    test_client = client()
+    account = register(test_client, "enrich@example.com", "Enrich")
+
+    monkeypatch.setattr(main_module.domain_intel, "analyze_domain", lambda url: {
+        "enabled": True, "domain": "example.com", "status": "ok", "domain_age_days": 4,
+    })
+    monkeypatch.setattr(main_module.threat_intel, "lookup", lambda target, kind: {
+        "enabled": True, "provider": "VirusTotal", "status": "ok", "malicious": 3,
+        "suspicious": 1, "checked_at": "2026-01-01T00:00:00+00:00",
+    })
+
+    response = test_client.post("/api/scan", headers=auth_headers(account["access_token"]),
+                                json={"target": "https://example.com", "enrich": True})
+    body = response.json()
+    assert any("VirusTotal" in signal for signal in body["signals"])
+    assert any("registered" in signal for signal in body["signals"])
+    assert body["threat_intel"]["provider"] == "VirusTotal"
+    assert body["domain_intel"]["domain_age_days"] == 4

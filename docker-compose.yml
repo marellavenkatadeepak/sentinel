@@ -3,8 +3,10 @@ services:
     build: ./backend
     ports: ["8000:8000"]
     environment:
-      DATABASE_URL: sqlite:///./sentinel.db
+      DATABASE_URL: sqlite:////data/sentinel.db
       CORS_ORIGINS: http://localhost:5173
-    volumes: ["sentinel_data:/app"]
+      SENTINEL_SECRET_KEY: ${SENTINEL_SECRET_KEY:-development-only-change-me}
+      VIRUSTOTAL_API_KEY: ${VIRUSTOTAL_API_KEY:-}
+    volumes: ["sentinel_data:/data"]
 volumes:
   sentinel_data:
