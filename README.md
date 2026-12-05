@@ -452,6 +452,7 @@ The backend can alternatively run as a Docker service on Render using `render.ya
 | Deployment | Vercel Python 3.12 API + Vite frontend + Neon PostgreSQL, verified end-to-end |
 | CI/CD | GitHub Actions tests/model checks/build, Dependabot |
 | Dependency modernization | SQLAlchemy 2.1.9 (psycopg2 URL normalization), bcrypt 5, uvicorn 0.55, Recharts 3, lucide-react 1.84; all tests and builds green |
+| Bundle optimization | Split React, Recharts and icons into separate chunks; every production asset is now below the 500 kB warning threshold |
 
 ---
 
