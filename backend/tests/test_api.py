@@ -121,3 +121,13 @@ def test_enrichment_adds_attributed_signals(monkeypatch):
     assert any("registered" in signal for signal in body["signals"])
     assert body["threat_intel"]["provider"] == "VirusTotal"
     assert body["domain_intel"]["domain_age_days"] == 4
+
+
+def test_security_headers_are_set():
+    test_client = client()
+    response = test_client.get("/api/health")
+    assert response.status_code == 200
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["x-frame-options"] == "DENY"
+    assert response.headers["referrer-policy"] == "no-referrer"
+    assert response.headers["permissions-policy"] == "camera=(), microphone=(), geolocation=()"

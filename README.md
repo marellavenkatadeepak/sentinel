@@ -431,6 +431,8 @@ The backend can alternatively run as a Docker service on Render using `render.ya
 
 ## Limitations & Responsible Use
 
+Full threat model, implemented controls and residual risks: [`SECURITY.md`](SECURITY.md).
+
 - The classifier uses **URL-only features** and cannot inspect page content, TLS certificates or live reputation by itself.
 - VirusTotal and RDAP results are third-party data and may be incomplete, rate-limited or stale.
 - The dashboard is an analyst aid, **not an autonomous blocking system**.

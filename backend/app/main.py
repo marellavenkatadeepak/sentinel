@@ -22,6 +22,7 @@ from .analyzer import analyze_ip, analyze_url
 from .db import AuditLog, Scan, SessionLocal, User, init_db
 from .ml.predict import model_info
 from .schemas import LoginRequest, RegisterRequest, ScanRequest, TokenResponse
+from .security import SecurityHeadersMiddleware
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
@@ -69,6 +70,7 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type"],
 )
 app.add_middleware(VercelRewritePathMiddleware)
+app.add_middleware(SecurityHeadersMiddleware)
 
 
 def get_db():
