@@ -35,6 +35,10 @@ Sentinel never visits a submitted URL, connects to a submitted IP, scans ports o
 - Every scan query is scoped to the authenticated `user_id`; users cannot read or delete another user's scans.
 - Registration can be disabled with `SENTINEL_REGISTRATION_ENABLED=0`.
 
+### Rate limiting
+
+`app/ratelimit.py` limits registration and login per client IP (default 60 requests per 60 seconds, configurable with `RATE_LIMIT_AUTH` and `RATE_LIMIT_WINDOW_SECONDS`). The limiter is in-process, so a multi-instance deployment needs a shared backend such as Redis or PostgreSQL.
+
 ### Audit logging
 
 Account, scan and administrative actions are written to an `audit_logs` table with the acting user, action, target and timestamp.
@@ -50,7 +54,7 @@ Account, scan and administrative actions are written to an `audit_logs` table wi
 ## Residual risks
 
 - **JWT storage:** the dashboard stores its token in `localStorage`, which is readable by any script in the origin. A production hardening step is short-lived httpOnly cookies with CSRF protection.
-- **No rate limiting:** authentication and scan endpoints are not rate-limited. A public deployment should add per-IP and per-user limits.
+- **Rate limiting is per instance:** registration and login are limited per IP, but the limiter does not coordinate across serverless instances and scan endpoints are not limited. A distributed deployment needs Redis or the database.
 - **Third-party data:** VirusTotal and RDAP results may be incomplete, stale or rate-limited, and their terms apply.
 - **Model accuracy:** the Random Forest is trained on a public dataset and favors recall. False positives and false negatives are expected; the score is a triage signal, not a verdict.
 - **Single admin role:** there is no granular permission model beyond `admin` and `analyst`.

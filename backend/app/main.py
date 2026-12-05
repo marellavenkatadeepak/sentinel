@@ -12,12 +12,12 @@ from dotenv import load_dotenv
 
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
-from fastapi import Depends, FastAPI, HTTPException, Response, status
+from fastapi import Depends, FastAPI, HTTPException, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
-from . import auth, domain_intel, reports, threat_intel
+from . import auth, domain_intel, ratelimit, reports, threat_intel
 from .analyzer import analyze_ip, analyze_url
 from .db import AuditLog, Scan, SessionLocal, User, init_db
 from .ml.predict import model_info
@@ -71,6 +71,10 @@ app.add_middleware(
 )
 app.add_middleware(VercelRewritePathMiddleware)
 app.add_middleware(SecurityHeadersMiddleware)
+
+
+def auth_rate_limit(request: Request) -> None:
+    ratelimit.enforce_auth(request)
 
 
 def get_db():
@@ -172,7 +176,7 @@ def model_metadata():
     return model_info()
 
 
-@app.post("/api/auth/register", response_model=TokenResponse)
+@app.post("/api/auth/register", response_model=TokenResponse, dependencies=[Depends(auth_rate_limit)])
 def register(request: RegisterRequest, db: Session = Depends(get_db)):
     if os.getenv("SENTINEL_REGISTRATION_ENABLED", "1") != "1":
         raise HTTPException(status_code=403, detail="Registration is disabled")
@@ -189,7 +193,7 @@ def register(request: RegisterRequest, db: Session = Depends(get_db)):
     return {"access_token": auth.create_access_token(user.email, user.role), "token_type": "bearer", "user": user_dict(user)}
 
 
-@app.post("/api/auth/login", response_model=TokenResponse)
+@app.post("/api/auth/login", response_model=TokenResponse, dependencies=[Depends(auth_rate_limit)])
 def login(form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
     user = db.query(User).filter(User.email == form.username.strip().lower(), User.is_active == 1).first()
     if not user or not auth.verify_password(form.password, user.hashed_password):
@@ -200,7 +204,7 @@ def login(form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get
     return {"access_token": auth.create_access_token(user.email, user.role), "token_type": "bearer", "user": user_dict(user)}
 
 
-@app.post("/api/auth/login/json", response_model=TokenResponse)
+@app.post("/api/auth/login/json", response_model=TokenResponse, dependencies=[Depends(auth_rate_limit)])
 def login_json(request: LoginRequest, db: Session = Depends(get_db)):
     return login(OAuth2PasswordRequestForm(username=request.email, password=request.password), db)
 

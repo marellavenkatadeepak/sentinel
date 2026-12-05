@@ -131,3 +131,18 @@ def test_security_headers_are_set():
     assert response.headers["x-frame-options"] == "DENY"
     assert response.headers["referrer-policy"] == "no-referrer"
     assert response.headers["permissions-policy"] == "camera=(), microphone=(), geolocation=()"
+
+
+def test_auth_rate_limit_returns_429(monkeypatch):
+    from app import ratelimit
+
+    ratelimit.LIMITER.reset()
+    monkeypatch.setenv("RATE_LIMIT_AUTH", "2")
+    test_client = client()
+    payload = {"email": "nobody@example.com", "password": "wrong-password"}
+    for _ in range(2):
+        assert test_client.post("/api/auth/login/json", json=payload).status_code == 401
+    blocked = test_client.post("/api/auth/login/json", json=payload)
+    assert blocked.status_code == 429
+    assert "retry-after" in blocked.headers
+    ratelimit.LIMITER.reset()

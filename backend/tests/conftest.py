@@ -7,6 +7,7 @@ os.environ["DATABASE_URL"] = f"sqlite:///{_db.name}"
 os.environ["SENTINEL_SECRET_KEY"] = "sentinel-test-secret"
 os.environ["VIRUSTOTAL_ENABLED"] = "0"
 os.environ["CORS_ORIGINS"] = "http://localhost:5173"
+os.environ["RATE_LIMIT_AUTH"] = "1000"
 
 import atexit
 

@@ -282,6 +282,8 @@ Open <http://localhost:5173>.
 | `VIRUSTOTAL_API_KEY` | — | Optional reputation enrichment |
 | `VIRUSTOTAL_ENABLED` | `1` | `0` disables enrichment even if a key exists |
 | `VIRUSTOTAL_CACHE_TTL_SECONDS` | `3600` | Reputation cache lifetime |
+| `RATE_LIMIT_AUTH` | `60` | Auth requests per IP per window (`0` disables) |
+| `RATE_LIMIT_WINDOW_SECONDS` | `60` | Rate-limit window |
 
 Generate a production secret:
 
@@ -455,6 +457,7 @@ Full threat model, implemented controls and residual risks: [`SECURITY.md`](SECU
 | CI/CD | GitHub Actions tests/model checks/build, Dependabot |
 | Dependency modernization | SQLAlchemy 2.1.9 (psycopg2 URL normalization), bcrypt 5, uvicorn 0.55, Recharts 3, lucide-react 1.84; all tests and builds green |
 | Bundle optimization | Split React, Recharts and icons into separate chunks; every production asset is now below the 500 kB warning threshold |
+| Security hardening | Added API/frontend security headers, per-IP auth rate limiting and a threat-model doc; removed demo accounts from production |
 
 ---
 
