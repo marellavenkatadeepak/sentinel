@@ -37,7 +37,7 @@ Sentinel never visits a submitted URL, connects to a submitted IP, scans ports o
 
 ### Rate limiting
 
-`app/ratelimit.py` limits registration and login per client IP (default 60 requests per 60 seconds, configurable with `RATE_LIMIT_AUTH` and `RATE_LIMIT_WINDOW_SECONDS`). The limiter is in-process, so a multi-instance deployment needs a shared backend such as Redis or PostgreSQL.
+`app/ratelimit.py` limits registration and login per client IP (default 60 requests per 60 seconds, configurable with `RATE_LIMIT_AUTH` and `RATE_LIMIT_WINDOW_SECONDS`). Counters are stored in the shared `rate_limit_counters` table, so every serverless instance pointing at the same database enforces a single budget. If the database is unreachable, the limiter falls back to per-instance counting instead of failing requests.
 
 ### Audit logging
 
@@ -54,7 +54,7 @@ Account, scan and administrative actions are written to an `audit_logs` table wi
 ## Residual risks
 
 - **JWT storage:** the dashboard stores its token in `localStorage`, which is readable by any script in the origin. A production hardening step is short-lived httpOnly cookies with CSRF protection.
-- **Rate limiting is per instance:** registration and login are limited per IP, but the limiter does not coordinate across serverless instances and scan endpoints are not limited. A distributed deployment needs Redis or the database.
+- **Rate limiting is best-effort:** registration and login use shared database counters across instances, but a database outage degrades enforcement to per-instance counting and scan endpoints are not limited.
 - **Third-party data:** VirusTotal and RDAP results may be incomplete, stale or rate-limited, and their terms apply.
 - **Model accuracy:** the Random Forest is trained on a public dataset and favors recall. False positives and false negatives are expected; the score is a triage signal, not a verdict.
 - **Single admin role:** there is no granular permission model beyond `admin` and `analyst`.

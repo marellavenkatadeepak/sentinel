@@ -458,6 +458,7 @@ Full threat model, implemented controls and residual risks: [`SECURITY.md`](SECU
 | Dependency modernization | SQLAlchemy 2.1.9 (psycopg2 URL normalization), bcrypt 5, uvicorn 0.55, Recharts 3, lucide-react 1.84; all tests and builds green |
 | Bundle optimization | Split React, Recharts and icons into separate chunks; every production asset is now below the 500 kB warning threshold |
 | Security hardening | Added API/frontend security headers, per-IP auth rate limiting and a threat-model doc; removed demo accounts from production |
+| Distributed rate limiting | Moved auth limit counters into a shared `rate_limit_counters` table so all serverless instances enforce one budget, with an in-process fallback |
 
 ---
 

@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from . import auth, domain_intel, ratelimit, reports, threat_intel
 from .analyzer import analyze_ip, analyze_url
-from .db import AuditLog, Scan, SessionLocal, User, init_db
+from .db import AuditLog, Scan, SessionLocal, User, engine, init_db
 from .ml.predict import model_info
 from .schemas import LoginRequest, RegisterRequest, ScanRequest, TokenResponse
 from .security import SecurityHeadersMiddleware
@@ -71,6 +71,7 @@ app.add_middleware(
 )
 app.add_middleware(VercelRewritePathMiddleware)
 app.add_middleware(SecurityHeadersMiddleware)
+ratelimit.configure(engine)
 
 
 def auth_rate_limit(request: Request) -> None:
