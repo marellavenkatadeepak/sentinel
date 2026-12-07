@@ -22,7 +22,7 @@ from .analyzer import analyze_ip, analyze_url
 from .db import AuditLog, Scan, SessionLocal, User, engine, init_db
 from .ml.predict import model_info
 from .schemas import LoginRequest, RegisterRequest, ScanRequest, TokenResponse
-from .security import SecurityHeadersMiddleware
+from .security import CsrfMiddleware, SecurityHeadersMiddleware
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
@@ -63,6 +63,13 @@ app = FastAPI(
 
 origins = [origin.strip().rstrip("/") for origin in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",") if origin.strip()]
 app.add_middleware(
+    CsrfMiddleware,
+    auth_cookie=auth.ACCESS_COOKIE,
+    csrf_cookie=auth.CSRF_COOKIE,
+    allowed_origins=set(origins),
+    exempt_paths={"/api/auth/login", "/api/auth/login/json", "/api/auth/register"},
+)
+app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
     allow_credentials=True,
@@ -86,7 +93,14 @@ def get_db():
         db.close()
 
 
-def get_current_user(token: str = Depends(auth.oauth2_scheme), db: Session = Depends(get_db)) -> User:
+def get_current_user(
+    request: Request,
+    token: str | None = Depends(auth.oauth2_scheme),
+    db: Session = Depends(get_db),
+) -> User:
+    token = auth.token_from_request(request, token)
+    if not token:
+        raise HTTPException(status_code=401, detail="Not authenticated", headers={"WWW-Authenticate": "Bearer"})
     payload = auth.decode_access_token(token)
     user = db.query(User).filter(User.email == payload.get("sub"), User.is_active == 1).first()
     if not user:
@@ -178,7 +192,7 @@ def model_metadata():
 
 
 @app.post("/api/auth/register", response_model=TokenResponse, dependencies=[Depends(auth_rate_limit)])
-def register(request: RegisterRequest, db: Session = Depends(get_db)):
+def register(request: RegisterRequest, response: Response, db: Session = Depends(get_db)):
     if os.getenv("SENTINEL_REGISTRATION_ENABLED", "1") != "1":
         raise HTTPException(status_code=403, detail="Registration is disabled")
     if db.query(User).filter(User.email == request.email).first():
@@ -191,23 +205,33 @@ def register(request: RegisterRequest, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(user)
     audit(db, user, "account.registered", request.email, {"role": role})
-    return {"access_token": auth.create_access_token(user.email, user.role), "token_type": "bearer", "user": user_dict(user)}
+    token = auth.create_access_token(user.email, user.role)
+    auth.set_auth_cookies(response, token)
+    return {"access_token": token, "token_type": "bearer", "user": user_dict(user)}
 
 
 @app.post("/api/auth/login", response_model=TokenResponse, dependencies=[Depends(auth_rate_limit)])
-def login(form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
+def login(response: Response, form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
     user = db.query(User).filter(User.email == form.username.strip().lower(), User.is_active == 1).first()
     if not user or not auth.verify_password(form.password, user.hashed_password):
         raise HTTPException(status_code=401, detail="Incorrect email or password", headers={"WWW-Authenticate": "Bearer"})
     user.last_login_at = datetime.now(timezone.utc)
     db.commit()
     audit(db, user, "account.login", user.email)
-    return {"access_token": auth.create_access_token(user.email, user.role), "token_type": "bearer", "user": user_dict(user)}
+    token = auth.create_access_token(user.email, user.role)
+    auth.set_auth_cookies(response, token)
+    return {"access_token": token, "token_type": "bearer", "user": user_dict(user)}
 
 
 @app.post("/api/auth/login/json", response_model=TokenResponse, dependencies=[Depends(auth_rate_limit)])
-def login_json(request: LoginRequest, db: Session = Depends(get_db)):
-    return login(OAuth2PasswordRequestForm(username=request.email, password=request.password), db)
+def login_json(response: Response, request: LoginRequest, db: Session = Depends(get_db)):
+    return login(response=response, form=OAuth2PasswordRequestForm(username=request.email, password=request.password), db=db)
+
+
+@app.post("/api/auth/logout")
+def logout(response: Response):
+    auth.clear_auth_cookies(response)
+    return {"ok": True}
 
 
 @app.get("/api/auth/me")

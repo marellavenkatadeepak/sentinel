@@ -55,7 +55,7 @@ Sentinel is a defensive-security platform for triaging suspicious **URLs and IP 
 
 ### Analyst workflow
 
-- **Accounts:** bcrypt password hashing, JWT access tokens, role-based admin access.
+- **Accounts:** bcrypt password hashing, httpOnly cookie sessions with CSRF protection, role-based admin access. Bearer tokens remain supported for API clients.
 - **First-user admin:** the first registered account becomes an administrator; later accounts are analysts.
 - **Per-user history:** scans are private to their owner.
 - **Audit log:** admin-only view of security-relevant actions.
@@ -130,7 +130,7 @@ Runtime: **Node.js 20+**, npm 10+.
 ```text
 React + Vite dashboard
         │
-        │ JWT-authenticated JSON API
+        │ JWT-authenticated JSON API (httpOnly cookie or bearer)
         ▼
 FastAPI service ── SQLAlchemy ── SQLite (local) / PostgreSQL (Neon, Render)
         │
@@ -314,10 +314,13 @@ Never commit `.env` files or API keys. Only `.env.example` is tracked.
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| `POST` | `/api/auth/register` | `{ "email", "display_name", "password" }` |
-| `POST` | `/api/auth/login` | OAuth2 form login |
-| `POST` | `/api/auth/login/json` | JSON login |
+| `POST` | `/api/auth/register` | `{ "email", "display_name", "password" }`; sets session cookies |
+| `POST` | `/api/auth/login` | OAuth2 form login; sets session cookies |
+| `POST` | `/api/auth/login/json` | JSON login; sets session cookies |
+| `POST` | `/api/auth/logout` | Clear the session cookies |
 | `GET` | `/api/auth/me` | Current analyst |
+
+Browser requests authenticate with the httpOnly session cookie and send `X-CSRF-Token` (read from the readable CSRF cookie) on unsafe methods. API clients may instead send `Authorization: Bearer <token>`.
 
 ### Authenticated scans and reports
 
@@ -439,7 +442,7 @@ Full threat model, implemented controls and residual risks: [`SECURITY.md`](SECU
 - VirusTotal and RDAP results are third-party data and may be incomplete, rate-limited or stale.
 - The dashboard is an analyst aid, **not an autonomous blocking system**.
 - Only scan indicators you are authorized to investigate.
-- JWT tokens are stored in browser `localStorage` for this portfolio implementation; a hardened deployment would use short-lived httpOnly cookies with CSRF protection.
+- The dashboard uses httpOnly, SameSite=Lax session cookies proxied same-origin, with double-submit CSRF protection; bearer tokens remain available for API clients. There is no server-side session revocation beyond expiry.
 
 ---
 
@@ -459,6 +462,7 @@ Full threat model, implemented controls and residual risks: [`SECURITY.md`](SECU
 | Bundle optimization | Split React, Recharts and icons into separate chunks; every production asset is now below the 500 kB warning threshold |
 | Security hardening | Added API/frontend security headers, per-IP auth rate limiting and a threat-model doc; removed demo accounts from production |
 | Distributed rate limiting | Moved auth limit counters into a shared `rate_limit_counters` table so all serverless instances enforce one budget, with an in-process fallback |
+| Cookie sessions | Moved dashboard auth from `localStorage` to httpOnly, SameSite=Lax cookies proxied same-origin, with double-submit CSRF headers and origin checks |
 
 ---
 

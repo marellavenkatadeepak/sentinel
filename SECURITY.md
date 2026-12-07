@@ -30,10 +30,19 @@ Sentinel never visits a submitted URL, connects to a submitted IP, scans ports o
 
 - Passwords hashed with bcrypt.
 - JWTs signed with `SENTINEL_SECRET_KEY`; token lifetime is configurable.
+- The dashboard stores the session JWT in an `HttpOnly`, `SameSite=Lax` cookie. A companion non-`HttpOnly` CSRF cookie is echoed in `X-CSRF-Token` on state-changing requests.
+- `Authorization: Bearer <token>` remains supported for API clients and tests; bearer requests are exempt from CSRF checks because browsers never attach that header automatically.
 - The first registered account becomes `admin`; later accounts are `analyst`.
 - Admin-only endpoints (audit log) check the role on every request.
 - Every scan query is scoped to the authenticated `user_id`; users cannot read or delete another user's scans.
 - Registration can be disabled with `SENTINEL_REGISTRATION_ENABLED=0`.
+
+### Session and CSRF enforcement
+
+- Registration, login and logout set or clear the session and CSRF cookies.
+- The browser talks to the API through a same-origin rewrite/proxy, so the cookie is first-party and `SameSite=Lax` blocks cross-site sends.
+- `CsrfMiddleware` rejects state-changing cookie-authenticated requests that omit or mismatch `X-CSRF-Token`, and rejects unsafe requests carrying an unexpected `Origin`.
+- Login and registration are exempt from the token check because no authenticated session exists yet.
 
 ### Rate limiting
 
@@ -53,7 +62,7 @@ Account, scan and administrative actions are written to an `audit_logs` table wi
 
 ## Residual risks
 
-- **JWT storage:** the dashboard stores its token in `localStorage`, which is readable by any script in the origin. A production hardening step is short-lived httpOnly cookies with CSRF protection.
+- **Cookie sessions and CSRF:** the session cookie is httpOnly and SameSite=Lax, and state-changing requests require a matching double-submit token. A cross-site attacker cannot read the CSRF cookie or set the custom header. A compromised same-origin script could still act as the user, and there is no server-side session revocation besides expiry.
 - **Rate limiting is best-effort:** registration and login use shared database counters across instances, but a database outage degrades enforcement to per-instance counting and scan endpoints are not limited.
 - **Third-party data:** VirusTotal and RDAP results may be incomplete, stale or rate-limited, and their terms apply.
 - **Model accuracy:** the Random Forest is trained on a public dataset and favors recall. False positives and false negatives are expected; the score is a triage signal, not a verdict.

@@ -10,17 +10,28 @@ type ThreatIntel = {enabled?:boolean;provider?:string;status?:string;malicious?:
 type Scan = {id:number;target:string;normalized_target?:string;target_type:string;severity:string;risk_score:number;verdict:string;signals:string[];recommendation?:string;disclaimer?:string;created_at:string;ml?:MLResult;threat_intel?:ThreatIntel;domain_intel?:DomainIntel;result?:Scan};
 type Stats = {total_scans:number;critical:number;high:number;medium:number;low:number;recent_scans:Scan[]};
 type Audit = {id:number;user_id:number|null;action:string;target:string|null;created_at:string};
-const API = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/$/,'');
-const TOKEN_KEY = 'sentinel_access_token';
+// Browser traffic stays on this origin and is proxied to the API, so the
+// session cookie is first-party and SameSite=Lax protects it.
+const API = '';
+const CSRF_COOKIE = 'sentinel_csrf';
+const UNSAFE = new Set(['POST','PUT','PATCH','DELETE']);
 const initialStats:Stats={total_scans:0,critical:0,high:0,medium:0,low:0,recent_scans:[]};
 const palette:Record<string,string>={critical:'#fb7185',high:'#fb923c',medium:'#facc15',low:'#34d399'};
 
+function csrfToken():string|null{
+  if(typeof document==='undefined') return null;
+  const entry=document.cookie.split('; ').find(row=>row.startsWith(`${CSRF_COOKIE}=`));
+  return entry?decodeURIComponent(entry.slice(CSRF_COOKIE.length+1)):null;
+}
+
 async function api<T>(path:string, options:RequestInit = {}):Promise<T>{
-  const token = localStorage.getItem(TOKEN_KEY);
   const headers:Record<string,string>={'Content-Type':'application/json',...(options.headers as Record<string,string>||{})};
-  if(token) headers.Authorization=`Bearer ${token}`;
-  const response = await fetch(`${API}${path}`,{...options,headers});
-  if(response.status===401 && !path.startsWith('/api/auth/')) localStorage.removeItem(TOKEN_KEY);
+  const method=(options.method||'GET').toUpperCase();
+  if(UNSAFE.has(method)){
+    const csrf=csrfToken();
+    if(csrf) headers['X-CSRF-Token']=csrf;
+  }
+  const response = await fetch(`${API}${path}`,{...options,headers,credentials:'include',cache:'no-store'});
   const data = await response.json().catch(()=>({}));
   if(!response.ok) throw new Error(data.detail||'Request failed');
   return data as T;
@@ -30,12 +41,15 @@ function App(){
   const [user,setUser]=useState<AuthUser|null>(null);
   const [booting,setBooting]=useState(true);
   useEffect(()=>{
-    if(!localStorage.getItem(TOKEN_KEY)){setBooting(false);return;}
     api<AuthUser>('/api/auth/me').then(setUser).catch(()=>{}).finally(()=>setBooting(false));
   },[]);
+  async function logout(){
+    try{await api('/api/auth/logout',{method:'POST'});}catch{}
+    setUser(null);
+  }
   if(booting) return <div className="boot"><Shield size={26}/><span>Loading Sentinel…</span></div>;
-  if(!user) return <AuthScreen onAuth={data=>{localStorage.setItem(TOKEN_KEY,data.access_token);setUser(data.user);}}/>;
-  return <Dashboard user={user} onLogout={()=>{localStorage.removeItem(TOKEN_KEY);setUser(null);}}/>;
+  if(!user) return <AuthScreen onAuth={data=>setUser(data.user)}/>;
+  return <Dashboard user={user} onLogout={logout}/>;
 }
 
 function AuthScreen({onAuth}:{onAuth:(data:AuthResponse)=>void}){
@@ -51,7 +65,7 @@ function AuthScreen({onAuth}:{onAuth:(data:AuthResponse)=>void}){
       onAuth(data);
     }catch(e){setError(e instanceof Error?e.message:'Authentication failed');}finally{setBusy(false);}
   }
-  return <div className="auth-screen"><div className="auth-card"><div className="brand auth-brand"><div className="brand-icon"><Shield size={21}/></div><div><b>SENTINEL</b><small>THREAT INTELLIGENCE</small></div></div><h1>Analyst access</h1><p>Sign in to triage indicators and manage your investigation history.</p><div className="scan-tabs auth-tabs"><button className={mode==='login'?'selected':''} onClick={()=>setMode('login')}>Sign in</button><button className={mode==='register'?'selected':''} onClick={()=>setMode('register')}>Create analyst account</button></div>{mode==='register'&&<><label className="field-label">DISPLAY NAME</label><input className="target-input" value={name} onChange={e=>setName(e.target.value)} placeholder="Alex Analyst"/></>}<label className="field-label">EMAIL</label><input className="target-input" value={email} onChange={e=>setEmail(e.target.value)} placeholder="analyst@example.com"/><label className="field-label" style={{marginTop:12}}>PASSWORD</label><input className="target-input" type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="At least 8 characters"/>{error&&<div className="error">{error}</div>}<button className="primary full" disabled={busy||!email||!password||(mode==='register'&&!name)} onClick={submit}>{busy?<span className="spinner"/>:<LockKeyhole size={16}/>} {mode==='login'?'Sign in':'Create account'}</button><div className="auth-note"><LockKeyhole size={13}/> Accounts are stored in Sentinel's database and JWTs stay in this browser.</div></div></div>;
+  return <div className="auth-screen"><div className="auth-card"><div className="brand auth-brand"><div className="brand-icon"><Shield size={21}/></div><div><b>SENTINEL</b><small>THREAT INTELLIGENCE</small></div></div><h1>Analyst access</h1><p>Sign in to triage indicators and manage your investigation history.</p><div className="scan-tabs auth-tabs"><button className={mode==='login'?'selected':''} onClick={()=>setMode('login')}>Sign in</button><button className={mode==='register'?'selected':''} onClick={()=>setMode('register')}>Create analyst account</button></div>{mode==='register'&&<><label className="field-label">DISPLAY NAME</label><input className="target-input" value={name} onChange={e=>setName(e.target.value)} placeholder="Alex Analyst"/></>}<label className="field-label">EMAIL</label><input className="target-input" value={email} onChange={e=>setEmail(e.target.value)} placeholder="analyst@example.com"/><label className="field-label" style={{marginTop:12}}>PASSWORD</label><input className="target-input" type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="At least 8 characters"/>{error&&<div className="error">{error}</div>}<button className="primary full" disabled={busy||!email||!password||(mode==='register'&&!name)} onClick={submit}>{busy?<span className="spinner"/>:<LockKeyhole size={16}/>} {mode==='login'?'Sign in':'Create account'}</button><div className="auth-note"><LockKeyhole size={13}/> Accounts are stored in Sentinel's database and your session is held in an httpOnly cookie.</div></div></div>;
 }
 
 function Dashboard({user,onLogout}:{user:AuthUser;onLogout:()=>void}){
@@ -76,8 +90,7 @@ function Dashboard({user,onLogout}:{user:AuthUser;onLogout:()=>void}){
   }
   async function remove(id:number){await api(`/api/scans/${id}`,{method:'DELETE'});await refresh();if(result?.id===id)setResult(null);}
   async function download(id:number){
-    const token=localStorage.getItem(TOKEN_KEY);
-    const response=await fetch(`${API}/api/scans/${id}/report.pdf`,{headers:token?{Authorization:`Bearer ${token}`}:{}});
+    const response=await fetch(`${API}/api/scans/${id}/report.pdf`,{credentials:'include'});
     if(!response.ok)return;
     const blob=await response.blob(); const url=URL.createObjectURL(blob); const link=document.createElement('a');
     link.href=url;link.download=`sentinel-incident-${id}.pdf`;link.click();URL.revokeObjectURL(url);

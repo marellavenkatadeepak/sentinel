@@ -148,6 +148,47 @@ def test_auth_rate_limit_returns_429(monkeypatch):
     ratelimit.LIMITER.reset()
 
 
+def test_login_sets_httponly_cookies_and_cookie_auth_works():
+    test_client = client()
+    register(test_client, "cookie@example.com")
+    test_client.cookies.clear()
+
+    response = test_client.post("/api/auth/login/json", json={"email": "cookie@example.com", "password": "supersecret1"})
+    assert response.status_code == 200
+    set_cookie = " ".join(response.headers.get_list("set-cookie"))
+    assert "sentinel_token=" in set_cookie
+    assert "HttpOnly" in set_cookie
+    assert "sentinel_csrf=" in set_cookie
+
+    me = test_client.get("/api/auth/me")
+    assert me.status_code == 200
+    assert me.json()["email"] == "cookie@example.com"
+
+
+def test_cookie_mutations_require_csrf_header():
+    test_client = client()
+    register(test_client, "csrf@example.com")
+    blocked = test_client.post("/api/auth/logout")
+    assert blocked.status_code == 403
+    assert "CSRF" in blocked.json()["detail"]
+
+    csrf = test_client.cookies.get("sentinel_csrf")
+    assert csrf
+    ok = test_client.post("/api/auth/logout", headers={"X-CSRF-Token": csrf})
+    assert ok.status_code == 200
+    assert test_client.get("/api/auth/me").status_code == 401
+
+
+def test_cross_origin_writes_are_rejected():
+    test_client = client()
+    response = test_client.post(
+        "/api/auth/login/json",
+        json={"email": "nobody@example.com", "password": "wrong-password"},
+        headers={"Origin": "https://evil.example"},
+    )
+    assert response.status_code == 403
+
+
 def test_rate_limiter_counters_are_shared_across_instances():
     from app import ratelimit
 
