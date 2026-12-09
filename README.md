@@ -116,6 +116,8 @@ Runtime: **Python 3.12** on Vercel (`.python-version`), Python 3.11+ locally.
 
 Runtime: **Node.js 20+**, npm 10+.
 
+Interface: built on the Vantage instrument theme from Together AI's Hallmark skill (Geologica, hairline frames with corner ticks, one lime signal for findings), with layout patterns referenced from the Kombai Gallery dashboard and form collections.
+
 ### Infrastructure
 
 - **Vercel** — Python serverless API + static Vite dashboard.
@@ -463,6 +465,7 @@ Full threat model, implemented controls and residual risks: [`SECURITY.md`](SECU
 | Security hardening | Added API/frontend security headers, per-IP auth rate limiting and a threat-model doc; removed demo accounts from production |
 | Distributed rate limiting | Moved auth limit counters into a shared `rate_limit_counters` table so all serverless instances enforce one budget, with an in-process fallback |
 | Cookie sessions | Moved dashboard auth from `localStorage` to httpOnly, SameSite=Lax cookies proxied same-origin, with double-submit CSRF headers and origin checks |
+| Interface redesign | Rebuilt auth and dashboard in the Vantage instrument system: Geologica, hairline frames with corner ticks, one lime signal, sentence-case labels, numbers-led stat row and responsive nav |
 
 ---
 
