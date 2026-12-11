@@ -205,7 +205,7 @@ backend/
     train.py            Reproducible training + evaluation
     export_model.py     Export to dependency-free JSON
   models/               Runtime forest, joblib artifact, metrics
-  tests/                Pytest suite (15 tests)
+  tests/                Pytest suite (21 tests)
   requirements.txt
   requirements-dev.txt
   vercel.json
@@ -358,7 +358,7 @@ cd backend
 
 The suite covers URL/IP heuristics, ML feature encoding and artifacts, authentication, protected endpoints, per-user scan privacy, enrichment attribution, PDF generation and admin audit access.
 
-Current status: **15 passed**.
+Current status: **21 passed**.
 
 Frontend verification:
 
