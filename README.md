@@ -466,6 +466,7 @@ Full threat model, implemented controls and residual risks: [`SECURITY.md`](SECU
 | Distributed rate limiting | Moved auth limit counters into a shared `rate_limit_counters` table so all serverless instances enforce one budget, with an in-process fallback |
 | Cookie sessions | Moved dashboard auth from `localStorage` to httpOnly, SameSite=Lax cookies proxied same-origin, with double-submit CSRF headers and origin checks |
 | Interface redesign | Rebuilt auth and dashboard in the Vantage instrument system: Geologica, hairline frames with corner ticks, one lime signal, sentence-case labels, numbers-led stat row and responsive nav |
+| Final QA | Re-ran the 21-test suite, corrected the documented test count, confirmed the CI build is green, and re-verified live health, dashboard rendering and security headers |
 
 ---
 
