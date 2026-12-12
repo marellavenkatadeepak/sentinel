@@ -476,6 +476,15 @@ Built **Sentinel**, a defensive threat-triage platform using React, TypeScript, 
 
 ---
 
+## Related Projects
+
+Part of a three-project portfolio:
+
+- [CodeLens](https://codelens-rosy.vercel.app) — AI-assisted static code review.
+- [CloudPulse](https://cloudpulse-inky.vercel.app) — synthetic uptime, latency and incident monitoring.
+
+---
+
 ## License
 
 MIT — see [LICENSE](LICENSE).
