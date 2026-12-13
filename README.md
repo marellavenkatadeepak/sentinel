@@ -16,8 +16,15 @@ Sentinel is a defensive-security platform for triaging suspicious **URLs and IP 
 
 ---
 
+## Screenshots
+
+![Sentinel analyst sign-in screen in the Vantage instrument theme](docs/screenshots/sentinel-access.jpg)
+
+---
+
 ## Table of Contents
 
+- [Screenshots](#screenshots)
 - [Features](#features)
 - [Tech Stack](#tech-stack)
 - [Architecture](#architecture)
