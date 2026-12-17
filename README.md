@@ -475,6 +475,7 @@ Full threat model, implemented controls and residual risks: [`SECURITY.md`](SECU
 | Interface redesign | Rebuilt auth and dashboard in the Vantage instrument system: Geologica, hairline frames with corner ticks, one lime signal, sentence-case labels, numbers-led stat row and responsive nav |
 | Final QA | Re-ran the 21-test suite, corrected the documented test count, confirmed the CI build is green, and re-verified live health, dashboard rendering and security headers |
 | Accessibility/SEO | Wrapped the sign-in screen in a `main` landmark and added a meta description; Lighthouse now reports 100 accessibility, 100 best practices and 100 SEO |
+| Social previews | Added Open Graph and Twitter card metadata with the sign-in screenshot so shared demo links render a real preview; verified live |
 
 ---
 
