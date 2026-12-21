@@ -16,6 +16,23 @@ Sentinel is a defensive-security platform for triaging suspicious **URLs and IP 
 
 ---
 
+## How to read the code
+
+Compare the [URL and IP checks](backend/app/analyzer.py) with the [phishing predictor](backend/app/ml/predict.py). The [model card](backend/docs/model_card.md) gives context for interpreting predictions.
+
+From the configured `backend/` environment, run `python -m pytest -q tests/test_analyzer.py tests/test_ml.py`. Treat a low risk score as one input to triage. Newly registered and previously unseen sites can still be misclassified.
+
+```mermaid
+flowchart LR
+    Input[URL or IP] --> Rules[Rule checks]
+    Input -. URL only .-> URL[URL features]
+    URL --> Model[Phishing classifier]
+    Rules --> Report[Triage view]
+    Model --> Report
+```
+
+Individual project by Marella Venkata Deepak. Automated dependency updates are tracked separately.
+
 ## Screenshots
 
 ![Sentinel analyst sign-in screen in the Vantage instrument theme](docs/screenshots/sentinel-access.jpg)
