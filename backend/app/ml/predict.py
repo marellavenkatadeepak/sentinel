@@ -18,6 +18,12 @@ def _load_model():
         return None, None
     payload = json.loads(MODEL_PATH.read_text(encoding="utf-8"))
     metrics = json.loads(METRICS_PATH.read_text(encoding="utf-8")) if METRICS_PATH.exists() else {}
+    # Cache only encoded vectors, never raw URLs. Each model load owns its cache.
+    @lru_cache(maxsize=1024)
+    def score(vector: tuple[int, ...]) -> float:
+        return sum(_tree_probability(tree, vector) for tree in payload["trees"]) / payload["n_estimators"]
+
+    payload["score"] = score
     return payload, metrics
 
 
@@ -32,7 +38,7 @@ def model_info() -> dict:
     }
 
 
-def _tree_probability(tree: dict, vector: list[int]) -> float:
+def _tree_probability(tree: dict, vector: tuple[int, ...]) -> float:
     node = 0
     features = tree["f"]
     while features[node] != -2:
@@ -50,7 +56,7 @@ def predict_url(url: str) -> dict:
         return {"available": False, "phishing_probability": None, "label": "unavailable", "model_version": None}
 
     vector = feature_vector(url)
-    probability = sum(_tree_probability(tree, vector) for tree in payload["trees"]) / payload["n_estimators"]
+    probability = payload["score"](tuple(vector))
     label = "phishing" if probability >= 0.5 else "legitimate"
     return {
         "available": True,

@@ -26,3 +26,18 @@ def test_prediction_is_bounded_and_reproducible():
     assert 0 <= first["phishing_probability"] <= 1
     assert first["label"] in {"phishing", "legitimate"}
     assert first["model_version"] == "url-rf-v1"
+
+
+def test_inference_cache_contains_only_vectors_and_resets_on_reload():
+    from app.ml.predict import _load_model
+
+    _load_model.cache_clear()
+    first = predict_url("https://example.org/a")
+    second = predict_url("https://example.org/b")
+    assert first == second
+    score = _load_model()[0]["score"]
+    assert score.cache_info().hits == 1
+    assert score.cache_info().maxsize == 1024
+    _load_model.cache_clear()
+    assert predict_url("https://example.org/a") == first
+    assert _load_model()[0]["score"].cache_info().hits == 0
