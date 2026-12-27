@@ -482,3 +482,21 @@ footer i { margin: 0 4px; color: var(--color-rule-2); font-style: normal; }
   .auth-card { padding: 20px; }
   footer { flex-direction: column; gap: var(--space-2xs); }
 }
+
+.auth-screen{grid-template-columns:minmax(0,420px);align-content:center;gap:14px}
+.signal{width:100%;align-self:stretch;display:grid;grid-template-columns:1fr 38%;align-items:center;padding:20px;gap:8px;color:#cbff81;background:radial-gradient(ellipse at 74% 40%,#03756b,#062b30 75%);border-radius:16px}
+.signal svg{width:100%;grid-column:2;grid-row:1/3;stroke-width:1.3}
+.signal span{font:11px monospace;text-transform:uppercase;letter-spacing:.1em}
+.signal strong{font:700 clamp(18px,5vw,26px)/1.05 system-ui;letter-spacing:-.05em;color:white}
+.signal p{display:none}
+@media(min-width:900px){
+ .auth-screen{grid-template-columns:minmax(0,430px) minmax(0,420px);gap:22px}
+ .signal{grid-template-columns:1fr;padding:30px;gap:18px}
+ .signal svg{grid-area:auto;height:215px}
+ .signal strong{font-size:44px}
+ .signal p{display:block;color:#c4e4df;line-height:1.55;font-size:15px;margin:0}
+}
+@media(prefers-reduced-motion:no-preference){
+ .signal svg{transition:transform .5s ease}
+ .auth-screen:focus-within .signal svg{transform:scale(1.08)}
+}
