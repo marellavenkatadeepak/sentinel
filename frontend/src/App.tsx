@@ -56,6 +56,7 @@ function AuthScreen({onAuth}:{onAuth:(data:AuthResponse)=>void}){
   const [mode,setMode]=useState<'login'|'register'>('login');
   const [email,setEmail]=useState(''); const [name,setName]=useState(''); const [password,setPassword]=useState('');
   const [error,setError]=useState(''); const [busy,setBusy]=useState(false);
+  const [sample,setSample]=useState(0)
   async function submit(){
     setBusy(true);setError('');
     try{
@@ -67,16 +68,27 @@ function AuthScreen({onAuth}:{onAuth:(data:AuthResponse)=>void}){
   }
   return <main className="auth-screen">
     <section className="signal">
-      <span>Sentinel / Analysis</span>
+      <span>Example scan</span>
       <svg viewBox="0 0 320 220" aria-hidden="true" fill="none" stroke="currentColor">
         {Array.from({length:18},(_,i)=><ellipse key={i} cx="160" cy="110" rx="108" ry="44" transform={`rotate(${10*i} 160 110)`}/>)}
-        <circle cx="160" cy="110" r="20" fill="currentColor"/>
-        <path d="M10 110H130M190 110H310" strokeDasharray="3 5"/>
+        <circle cx="160" cy="110" r="39" fill="#07262c"/>
+        <circle cx="160" cy="110" r="34" pathLength="100" strokeWidth="4" strokeDasharray={sample ? '12 100' : '78 100'} transform="rotate(-90 160 110)"/>
+        <text x="160" y="118" textAnchor="middle" fill="currentColor" stroke="none" fontSize="24">{sample ? 12 : 78}</text>
+        <path d="M10 110H115M205 110H310" strokeDasharray="3 5"/>
       </svg>
       <strong>See why a link<br/>was flagged.</strong>
-      <p>Review the signals behind a risk score and compare them with previous scans.</p>
+      <div className="examples">
+        <div role="group" aria-label="Sample URL">
+          {['Flagged link','Low risk'].map((label,i)=>
+            <button key={label} aria-pressed={sample===i} onClick={()=>setSample(i)}>{label}</button>)}
+        </div>
+        <div aria-live="polite">
+          <code>{sample ? 'https://example.org/help' : 'http://verify-login.example'}</code>
+          <p>{sample ? '12/100 · HTTPS and a short path. A low score does not guarantee safety.' : '78/100 · No HTTPS. The domain pairs “verify” with “login”.'}</p>
+        </div>
+      </div>
     </section>
-    <div className="auth-card"><div className="brand auth-brand"><div className="brand-icon"><Shield size={20}/></div><div><b>Sentinel</b><small>Threat intelligence</small></div></div><h1>Analyst access</h1><p>Sign in to triage indicators and manage your investigation history.</p><div className="scan-tabs auth-tabs"><button className={mode==='login'?'selected':''} onClick={()=>setMode('login')}>Sign in</button><button className={mode==='register'?'selected':''} onClick={()=>setMode('register')}>Create account</button></div>{mode==='register'&&<div className="field"><label className="field-label" htmlFor="auth-name">Display name</label><input id="auth-name" className="target-input" value={name} onChange={e=>setName(e.target.value)} placeholder="Alex Analyst" autoComplete="name"/></div>}<div className="field"><label className="field-label" htmlFor="auth-email">Email</label><input id="auth-email" className="target-input" type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="analyst@example.com" autoComplete="email"/></div><div className="field"><label className="field-label" htmlFor="auth-password">Password</label><input id="auth-password" className="target-input" type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="At least 8 characters" autoComplete={mode==='login'?'current-password':'new-password'}/></div>{error&&<div className="error">{error}</div>}<button className="primary full" disabled={busy||!email||!password||(mode==='register'&&!name)} onClick={submit}>{busy?<span className="spinner"/>:<LockKeyhole size={16}/>} {mode==='login'?'Sign in':'Create account'}</button><div className="auth-note"><LockKeyhole size={13}/> Accounts are stored in Sentinel's database and your session is held in an httpOnly cookie.</div></div></main>;
+    <form className="auth-card" onSubmit={e=>{e.preventDefault();void submit()}}><div className="brand auth-brand"><div className="brand-icon"><Shield size={20}/></div><div><b>Sentinel</b><small>Threat intelligence</small></div></div><h1>Analyst access</h1><p>Sign in to triage indicators and manage your investigation history.</p><div className="scan-tabs auth-tabs"><button type="button" className={mode==='login'?'selected':''} onClick={()=>setMode('login')}>Sign in</button><button type="button" className={mode==='register'?'selected':''} onClick={()=>setMode('register')}>Create account</button></div>{mode==='register'&&<div className="field"><label className="field-label" htmlFor="auth-name">Display name</label><input id="auth-name" className="target-input" value={name} onChange={e=>setName(e.target.value)} placeholder="Alex Analyst" autoComplete="name"/></div>}<div className="field"><label className="field-label" htmlFor="auth-email">Email</label><input id="auth-email" className="target-input" type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="analyst@example.com" autoComplete="email"/></div><div className="field"><label className="field-label" htmlFor="auth-password">Password</label><input id="auth-password" className="target-input" type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="At least 8 characters" autoComplete={mode==='login'?'current-password':'new-password'}/></div>{error&&<div className="error">{error}</div>}<button className="primary full" disabled={busy||!email||!password||(mode==='register'&&!name)} type="submit">{busy?<span className="spinner"/>:<LockKeyhole size={16}/>} {mode==='login'?'Sign in':'Create account'}</button><div className="auth-note"><LockKeyhole size={13}/> Accounts are stored in Sentinel's database and your session is held in an httpOnly cookie.</div></form></main>;
 }
 
 function Dashboard({user,onLogout}:{user:AuthUser;onLogout:()=>void}){
