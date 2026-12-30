@@ -497,3 +497,7 @@ Part of a three-project portfolio:
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+## Social sign-in
+
+[Google and GitHub configuration](backend/SOCIAL_LOGIN.md)

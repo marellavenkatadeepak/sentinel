@@ -17,7 +17,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
-from . import auth, domain_intel, ratelimit, reports, threat_intel
+from . import social, auth, domain_intel, ratelimit, reports, threat_intel
 from .analyzer import analyze_ip, analyze_url
 from .db import AuditLog, Scan, SessionLocal, User, engine, init_db
 from .ml.predict import model_info
@@ -326,3 +326,6 @@ def audit_log(limit: int = 50, admin: User = Depends(require_admin), db: Session
             .limit(max(1, min(limit, 200))).all())
     return [{"id": row.id, "user_id": row.user_id, "action": row.action, "target": row.target,
              "details": row.details, "created_at": row.created_at.isoformat()} for row in rows]
+
+
+social.install(app, get_db, get_current_user, auth_rate_limit)
