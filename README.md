@@ -18,7 +18,16 @@ Sentinel is a defensive-security platform for triaging suspicious **URLs and IP 
 
 ## Screenshots
 
-![Sentinel analyst sign-in screen in the Vantage instrument theme](docs/screenshots/sentinel-access.jpg)
+![Sentinel analyst dashboard with eight simulated scans](docs/screenshots/sentinel-dashboard.jpg)
+
+This local preview uses synthetic scans. The [model evaluation](backend/models/metrics.json) uses a separate held-out sample of 2,211 URLs.
+
+| Actual label | Flagged | Cleared |
+| --- | ---: | ---: |
+| Phishing | 818 | 162 |
+| Legitimate | 401 | 830 |
+
+The classifier caught 818 of 980 phishing URLs (83.47% recall). Of 1,219 alerts, 401 were false alarms (67.10% precision). A cleared URL can still be dangerous. Use the score to prioritize review. See the [model card](backend/docs/model_card.md) for the ten URL features and limitations.
 
 ---
 
