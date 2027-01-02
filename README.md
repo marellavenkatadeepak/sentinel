@@ -16,6 +16,12 @@ Sentinel is a defensive-security platform for triaging suspicious **URLs and IP 
 
 ---
 
+## Threshold and generalization experiments
+
+[Compare five cutoffs and five grouped folds](backend/docs/thresholds.md) · [Raw results](backend/docs/thresholds.json)
+
+On 2,211 held-out examples, raising the cutoff from 0.50 to 0.55 avoided 16 false alarms and missed 16 additional phishing cases. The separate grouped check shows where recall drops on unseen feature patterns.
+
 ## Screenshots
 
 ![Sentinel analyst dashboard with eight simulated scans](docs/screenshots/sentinel-dashboard.jpg)

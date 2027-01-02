@@ -29,6 +29,10 @@ Each feature follows the dataset encoding: `1` = legitimate, `0` = suspicious, `
 
 The split is stratified, 80/20, with random seed `42`. Exact metrics are written to `backend/models/metrics.json` during training. See that file for accuracy, precision, recall, F1, ROC-AUC and the confusion matrix.
 
+### Threshold sensitivity
+
+[Validation sweep and grouped stress test](thresholds.md) compares five cutoffs, reproduces the original confusion matrix and checks whether the classifier recognizes unseen feature patterns. The API continues to blend the forest score with its existing heuristics.
+
 ## Limitations
 
 - The model sees the URL string only; it cannot inspect page content, TLS certificates, DNS records or external reputation feeds.
